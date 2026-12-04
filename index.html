@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>EA1:boot</title>
+</head>
+<body>
+<script>
+// Enemy Alerts settings store. The mod loads this page in a hidden in-game
+// browser panel because Deadlock's UI scripts cannot write files.
+// Request:  storage.html#ea1.<id>.<op>[.<url-encoded payload>]   op = get | set
+// Answer:   the page title, "EA1:" + JSON { id, ok, data | err }
+(function () {
+    var KEY = "enemy_alerts_settings_v1";
+
+    function answer(o) { document.title = "EA1:" + JSON.stringify(o); }
+
+    function handle() {
+        var h = location.hash.replace(/^#/, "");
+        if (h.indexOf("ea1.") !== 0) { return; }
+        var parts = h.split(".");
+        var id = Number(parts[1]);
+        var op = parts[2];
+        var payload = parts.slice(3).join(".");
+        try {
+            if (op === "get") {
+                answer({ id: id, ok: true, data: localStorage.getItem(KEY) });
+            } else if (op === "set") {
+                localStorage.setItem(KEY, decodeURIComponent(payload));
+                answer({ id: id, ok: true });
+            } else {
+                answer({ id: id, ok: false, err: "unknown op " + op });
+            }
+        } catch (e) {
+            answer({ id: id, ok: false, err: String(e) });
+        }
+    }
+
+    window.addEventListener("hashchange", handle);
+    handle();
+})();
+</script>
+</body>
+</html>
