@@ -8,10 +8,14 @@
 <script>
 // Enemy Alerts settings store. The mod loads this page in a hidden in-game
 // browser panel because Deadlock's UI scripts cannot write files.
-// Request:  storage.html#ea1.<id>.<op>[.<url-encoded payload>]   op = get | set
-// Answer:   the page title, "EA1:" + JSON { id, ok, data | err }
+// Request:  index.html#ea1.<id>.<op>[.<url-encoded payload>]
+//           op = get (payload: optional character offset) | set (payload: settings text)
+// Answer:   the page title, "EA1:" + JSON { id, ok, data, off, total | err }
+// Chromium cuts titles at 4096 characters, so a get with an offset returns at
+// most CHUNK characters from there; the mod asks again until it has `total`.
 (function () {
     var KEY = "enemy_alerts_settings_v1";
+    var CHUNK = 1500;   // worst case doubles when JSON-escaped: still under the title limit
 
     function answer(o) { document.title = "EA1:" + JSON.stringify(o); }
 
@@ -24,7 +28,13 @@
         var payload = parts.slice(3).join(".");
         try {
             if (op === "get") {
-                answer({ id: id, ok: true, data: localStorage.getItem(KEY) });
+                var all = localStorage.getItem(KEY);
+                if (payload === "" || all === null) {
+                    answer({ id: id, ok: true, data: all });   // no offset: whole text (older mod builds)
+                } else {
+                    var off = Math.max(0, Number(payload) || 0);
+                    answer({ id: id, ok: true, data: all.slice(off, off + CHUNK), off: off, total: all.length });
+                }
             } else if (op === "set") {
                 localStorage.setItem(KEY, decodeURIComponent(payload));
                 answer({ id: id, ok: true });
